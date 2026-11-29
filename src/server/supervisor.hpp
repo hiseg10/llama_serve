@@ -15,6 +15,8 @@ const char* ToString(ServerState state);
 
 // Largest *.gguf inside models_dir; empty path when there is none.
 std::filesystem::path PickLocalGguf(const std::filesystem::path& models_dir);
+std::filesystem::path ResolveLocalModel(const Config& config,
+                                        const std::filesystem::path& exe_dir);
 
 // Supervises llama.exe: start/stop + /health polling.
 // Not thread-safe: drive it from one thread (the tray UI thread in Fase 4).

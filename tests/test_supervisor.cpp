@@ -6,9 +6,11 @@
 
 #include "server/supervisor.hpp"
 #include "util/fs.hpp"
+#include "util/str.hpp"
 
 using llama_serve::Config;
 using llama_serve::PickLocalGguf;
+using llama_serve::ResolveLocalModel;
 using llama_serve::ServerState;
 using llama_serve::Supervisor;
 using llama_serve::ToString;
@@ -38,6 +40,14 @@ class TempModelsDir {
     out.write(data.data(), static_cast<std::streamsize>(data.size()));
   }
 
+  void WriteUtf8(const std::string& name, std::size_t bytes) const {
+    std::ofstream out(path_ / std::filesystem::path(
+                                  llama_serve::str::Utf8ToWide(name)),
+                      std::ios::binary);
+    const std::string data(bytes, 'x');
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+  }
+
  private:
   std::filesystem::path path_;
 };
@@ -62,6 +72,48 @@ TEST_CASE("pick local gguf returns empty when none fits") {
   REQUIRE(PickLocalGguf(dir.path()).empty());
 
   REQUIRE(PickLocalGguf(dir.path() / "missing_subdir").empty());
+}
+
+TEST_CASE("resolve local model from config") {
+  TempModelsDir dir;
+  dir.Write("model.Q8_0.gguf", 32);
+  dir.WriteUtf8("modelo ção.GGUF", 8);
+  dir.Write("notes.txt", 4);
+
+  Config config;
+  config.local_model = "model.Q8_0.gguf";
+  const auto resolved = ResolveLocalModel(config, dir.path());
+  REQUIRE_FALSE(resolved.empty());
+  REQUIRE(resolved.filename() == "model.Q8_0.gguf");
+
+  config.local_model =
+      llama_serve::str::WideToUtf8((dir.path() / "model.Q8_0.gguf").wstring());
+  REQUIRE_FALSE(ResolveLocalModel(config, dir.path()).empty());
+
+  config.local_model = "modelo ção.GGUF";
+  const auto unicode_path = ResolveLocalModel(config, dir.path());
+  REQUIRE_FALSE(unicode_path.empty());
+  REQUIRE(llama_serve::str::WideToUtf8(unicode_path.filename().wstring()) ==
+          "modelo ção.GGUF");
+
+  config.local_model = "notes.txt";
+  REQUIRE(ResolveLocalModel(config, dir.path()).empty());
+
+  config.local_model = "missing.gguf";
+  REQUIRE(ResolveLocalModel(config, dir.path()).empty());
+
+  config.local_model.clear();
+  REQUIRE(ResolveLocalModel(config, dir.path()).empty());
+}
+
+TEST_CASE("server start rejects a missing local model") {
+  Config config;
+  config.local_model = "models/missing.gguf";
+  Supervisor supervisor(config);
+
+  REQUIRE_FALSE(supervisor.Start());
+  REQUIRE(supervisor.state() == ServerState::Error);
+  REQUIRE(supervisor.last_error().find("modelo local") != std::string::npos);
 }
 
 TEST_CASE("server state labels") {

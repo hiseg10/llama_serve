@@ -3,6 +3,7 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -44,6 +45,36 @@ std::thread AutoClose(const wchar_t* title, std::atomic<bool>* found) {
     PostQuitTo(test_thread, 2);
   });
 }
+
+class TempDialogModelsDir {
+ public:
+  TempDialogModelsDir() {
+    static int counter = 0;
+    path_ = std::filesystem::temp_directory_path() /
+            ("llama_serve_dialog_models_" +
+             std::to_string(GetCurrentProcessId()) + "_" +
+             std::to_string(counter++));
+    std::filesystem::create_directories(path_);
+  }
+  ~TempDialogModelsDir() {
+    std::error_code ec;
+    std::filesystem::remove_all(path_, ec);
+  }
+
+  const std::filesystem::path& path() const { return path_; }
+
+  void Write(const std::string& name, std::size_t bytes, bool utf8 = false) {
+    const auto file =
+        utf8 ? path_ / std::filesystem::path(str::Utf8ToWide(name))
+             : path_ / name;
+    std::ofstream out(file, std::ios::binary);
+    const std::string data(bytes, 'x');
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+  }
+
+ private:
+  std::filesystem::path path_;
+};
 
 }  // namespace
 
@@ -124,6 +155,28 @@ TEST_CASE("dialog format HF repo helpers") {
   REQUIRE(PickGgufFile(files, "") == "model.Q4_K_M.gguf");
   REQUIRE(PickGgufFile(files, "F16").empty());
   REQUIRE(PickGgufFile({}, "Q8_0").empty());
+}
+
+TEST_CASE("dialog lists local gguf files") {
+  using namespace tray::dialogs::format;
+  TempDialogModelsDir dir;
+  dir.Write("model.Q8_0.gguf", 64);
+  dir.Write("small.GGUF", 8);
+  dir.Write("modelo ��ǜo.gguf", 16, true);
+  dir.Write("notes.txt", 4);
+  std::filesystem::create_directories(dir.path() / "subdir.gguf");
+  std::filesystem::create_directories(dir.path() / "hf-hub" / "snapshots");
+  dir.Write("hf-hub/snapshots/nested.gguf", 32);
+
+  const auto models = ListLocalModels(dir.path());
+  REQUIRE(models.size() == 4);
+  REQUIRE(models[0].name == "model.Q8_0.gguf");
+  REQUIRE(models[0].size == 64);
+  REQUIRE(LocalModelLine(models[0]).find("model.Q8_0.gguf | ") == 0);
+  REQUIRE(models[1].name == "modelo ��ǜo.gguf");
+  REQUIRE(models[2].name == "nested.gguf");
+  REQUIRE(models[3].name == "small.GGUF");
+  REQUIRE(ListLocalModels(dir.path() / "missing").empty());
 }
 
 TEST_CASE("dialog control UTF-8 round trip") {

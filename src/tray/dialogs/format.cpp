@@ -28,7 +28,20 @@ std::string Lower(std::string_view value) {
   return out;
 }
 
+std::string ToUtf8(const std::filesystem::path& path) {
+  const auto u8 = path.u8string();
+  return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+bool HasGgufExtension(const std::filesystem::path& path) {
+  return Lower(ToUtf8(path.extension())) == ".gguf";
+}
+
 }  // namespace
+
+std::string PathToUtf8(const std::filesystem::path& path) {
+  return ToUtf8(path);
+}
 
 std::string Bytes(std::uint64_t bytes) {
   const double value = static_cast<double>(bytes);
@@ -54,6 +67,34 @@ std::string RemoteModel(const hf::RemoteModel& model) {
     out += " | atualizado " + model.last_modified;
   }
   return out;
+}
+
+std::vector<LocalModel> ListLocalModels(const std::filesystem::path& dir) {
+  std::vector<LocalModel> out;
+  std::error_code ec;
+  if (!std::filesystem::is_directory(dir, ec) || ec) return out;
+
+  std::filesystem::recursive_directory_iterator it(
+      dir, std::filesystem::directory_options::skip_permission_denied, ec);
+  std::filesystem::recursive_directory_iterator end;
+  for (; !ec && it != end; it.increment(ec)) {
+    std::error_code entry_ec;
+    if (!it->is_regular_file(entry_ec) || entry_ec) continue;
+    if (!HasGgufExtension(it->path())) continue;
+    const auto size = it->file_size(entry_ec);
+    if (entry_ec) continue;
+    out.push_back({it->path(), ToUtf8(it->path().filename()), size});
+  }
+  std::sort(out.begin(), out.end(), [](const LocalModel& a,
+                                       const LocalModel& b) {
+    if (a.name != b.name) return a.name < b.name;
+    return a.path < b.path;
+  });
+  return out;
+}
+
+std::string LocalModelLine(const LocalModel& model) {
+  return model.name + " | " + Bytes(model.size);
 }
 
 std::string Hardware(const HardwareProfile& hw) {

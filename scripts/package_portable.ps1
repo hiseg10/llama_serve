@@ -63,6 +63,7 @@ $defaults = [ordered]@{
   port         = 8009
   llama_exe    = "llama.exe"
   default_repo = "unsloth/Qwen3.5-2B-GGUF:Q8_0"
+  local_model  = ""
   models_dir   = "models"
   context_size = 4096
   jinja        = $true

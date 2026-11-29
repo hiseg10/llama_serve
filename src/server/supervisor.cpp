@@ -31,9 +31,14 @@ bool HasGgufExtension(const std::filesystem::path& path) {
   return ext == ".gguf";
 }
 
-ServeArgs MakeServeArgs(const Config& config) {
+ServeArgs MakeServeArgs(const Config& config,
+                        const std::filesystem::path& local) {
   ServeArgs args;
-  args.repo = config.default_repo;
+  if (!local.empty()) {
+    args.model_file = ToUtf8(local);
+  } else {
+    args.repo = config.default_repo;
+  }
   args.host = config.host;
   args.port = config.port;
   args.context = config.context_size;
@@ -81,6 +86,17 @@ std::filesystem::path PickLocalGguf(const std::filesystem::path& models_dir) {
   return best;
 }
 
+std::filesystem::path ResolveLocalModel(const Config& config,
+                                        const std::filesystem::path& exe_dir) {
+  if (config.local_model.empty()) return {};
+  std::filesystem::path path(str::Utf8ToWide(config.local_model));
+  if (path.is_relative()) path = exe_dir / path;
+  if (!HasGgufExtension(path)) return {};
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(path, ec) || ec) return {};
+  return path;
+}
+
 Supervisor::Supervisor(Config config) : config_(std::move(config)) {}
 
 bool Supervisor::Start() {
@@ -90,21 +106,32 @@ bool Supervisor::Start() {
   last_error_.clear();
 
   const std::filesystem::path exe_dir = fs::ExeDir();
-  const std::filesystem::path exe_path = exe_dir / config_.llama_exe;
-
-  std::error_code ec;
-  if (!std::filesystem::exists(exe_path, ec)) {
-    last_error_ = "llama.exe não encontrado em " + ToUtf8(exe_dir);
+  const auto local = ResolveLocalModel(config_, exe_dir);
+  if (!config_.local_model.empty() && local.empty()) {
+    last_error_ = "modelo local invalido ou nao encontrado: " +
+                  config_.local_model;
     log::Error(last_error_);
     state_ = ServerState::Error;
     return false;
   }
 
-  ServeArgs args = MakeServeArgs(config_);
-  if (args.repo.empty()) {
-    const auto model = PickLocalGguf(exe_dir / config_.models_dir);
+  const std::filesystem::path exe_path =
+      exe_dir / std::filesystem::path(str::Utf8ToWide(config_.llama_exe));
+  std::error_code ec;
+  if (!std::filesystem::exists(exe_path, ec)) {
+    last_error_ = "llama.exe nao encontrado: " + ToUtf8(exe_path);
+    log::Error(last_error_);
+    state_ = ServerState::Error;
+    return false;
+  }
+
+  ServeArgs args = MakeServeArgs(config_, local);
+  if (args.repo.empty() && args.model_file.empty()) {
+    const auto models_dir =
+        exe_dir / std::filesystem::path(str::Utf8ToWide(config_.models_dir));
+    const auto model = PickLocalGguf(models_dir);
     if (model.empty()) {
-      last_error_ = "nenhum modelo .gguf em " + ToUtf8(exe_dir / config_.models_dir);
+      last_error_ = "nenhum modelo .gguf em " + ToUtf8(models_dir);
       log::Error(last_error_);
       state_ = ServerState::Error;
       return false;

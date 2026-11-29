@@ -58,9 +58,12 @@ graph TD
 5. Menu "Modelos" → diálogo recomenda via `Recommender` (RAM disponível com
    15% de folga), busca no HF via `hf::SearchGguf` em worker thread e baixa
    com `Downloader::Fetch` (`.part` + resume com `ETag`/`If-Range` e rename
-   atômico), com progresso e cancelamento. "Selecionar" salva `default_repo`
-   em `config.json` e atualiza `Supervisor::SetConfig`. Menu "Hardware"
-   mostra o perfil completo detectado.
+    atômico), com progresso e cancelamento. O diálogo também lista `.gguf`
+    locais em `models/` (nome, tamanho, `.GGUF` e UTF-8). "Selecionar" salva
+    `default_repo` (HF) ou `local_model` (caminho relativo) em `config.json`
+    e atualiza `Supervisor::SetConfig`; `Start()` valida o arquivo antes de
+    montar `-m`, sem fallback silencioso. Menu "Hardware" mostra o perfil
+    completo detectado.
 6. Sair → `ServerProcess::Stop` (`TerminateJobObject`) → `NIM_DELETE`.
 
 O modo console `llama_serve.exe --serve` continua disponível para depuração:

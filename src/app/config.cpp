@@ -11,6 +11,7 @@ Config Config::FromJson(const nlohmann::json& j) {
   c.port = j.value("port", c.port);
   c.llama_exe = j.value("llama_exe", c.llama_exe);
   c.default_repo = j.value("default_repo", c.default_repo);
+  c.local_model = j.value("local_model", c.local_model);
   c.models_dir = j.value("models_dir", c.models_dir);
   c.context_size = j.value("context_size", c.context_size);
   c.jinja = j.value("jinja", c.jinja);
@@ -24,6 +25,7 @@ nlohmann::json Config::ToJson() const {
       {"port", port},
       {"llama_exe", llama_exe},
       {"default_repo", default_repo},
+      {"local_model", local_model},
       {"models_dir", models_dir},
       {"context_size", context_size},
       {"jinja", jinja},

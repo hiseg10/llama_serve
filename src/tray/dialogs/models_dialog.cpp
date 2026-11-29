@@ -42,11 +42,12 @@ constexpr int kProgressBar = 106;
 constexpr int kHardwareButton = 107;
 constexpr int kDownloadButton = 108;
 constexpr int kSelectButton = 109;
+constexpr int kLocalList = 110;
 
 enum class Operation { None, Search, Tree, Download };
 
 struct Item {
-  enum class Kind { Recommendation, Remote } kind = Kind::Recommendation;
+  enum class Kind { Recommendation, Local, Remote } kind = Kind::Recommendation;
   std::string label;
   std::string repo;
   std::string quant;
@@ -124,33 +125,43 @@ class ModelsState final : public detail::DialogBase {
     list_ = detail::AddControl(
         hwnd, L"LISTBOX", nullptr,
         LBS_NOTIFY | LBS_HASSTRINGS | WS_BORDER | WS_VSCROLL, kRecommendList,
-        10, 28, 720, 150);
-    detail::AddControl(hwnd, L"STATIC", L"Buscar modelos GGUF:", 0, 0, 10, 184,
+        10, 28, 720, 110);
+    detail::AddControl(hwnd, L"STATIC", L"Modelos locais em models/:", 0, 0,
+                       10, 144, 300, 18);
+    local_list_ = detail::AddControl(
+        hwnd, L"LISTBOX", nullptr,
+        LBS_NOTIFY | LBS_HASSTRINGS | WS_BORDER | WS_VSCROLL, kLocalList, 10,
+        162, 720, 70);
+    detail::AddControl(hwnd, L"STATIC", L"Buscar modelos GGUF:", 0, 0, 10, 240,
                        300, 18);
     search_edit_ = detail::AddControl(hwnd, L"EDIT", nullptr,
                                       ES_AUTOHSCROLL | WS_BORDER, kSearchEdit,
-                                      10, 204, 500, 22);
+                                      10, 260, 500, 22);
     search_button_ = detail::AddControl(hwnd, L"BUTTON", L"Buscar", 0,
-                                        kSearchButton, 520, 203, 90, 24);
-    detail::AddControl(hwnd, L"LISTBOX", nullptr,
-                       LBS_NOTIFY | LBS_HASSTRINGS | WS_BORDER | WS_VSCROLL,
-                       kResultsList, 10, 234, 720, 120);
+                                        kSearchButton, 520, 259, 90, 24);
+    detail::AddControl(hwnd, L"STATIC", L"Resultados da busca:", 0, 0, 10, 290,
+                       300, 18);
+    results_ = detail::AddControl(hwnd, L"LISTBOX", nullptr,
+                                  LBS_NOTIFY | LBS_HASSTRINGS | WS_BORDER |
+                                      WS_VSCROLL,
+                                  kResultsList, 10, 308, 720, 88);
     status_ = detail::AddControl(hwnd, L"STATIC", nullptr, SS_PATHELLIPSIS,
-                                 kStatus, 10, 360, 720, 18);
+                                 kStatus, 10, 402, 720, 18);
     progress_ = detail::AddControl(hwnd, L"msctls_progress32", nullptr, 0,
-                                   kProgress, 10, 384, 450, 16);
+                                   kProgress, 10, 426, 450, 16);
     SendMessageW(progress_, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
     detail::AddControl(hwnd, L"BUTTON", L"Hardware", 0, kHardwareButton, 470,
-                       380, 90, 24);
+                       422, 90, 24);
     download_button_ = detail::AddControl(hwnd, L"BUTTON", L"Baixar", 0,
-                                          kDownloadButton, 568, 380, 70, 24);
+                                          kDownloadButton, 568, 422, 70, 24);
     select_button_ = detail::AddControl(hwnd, L"BUTTON", L"Selecionar", 0,
-                                        kSelectButton, 646, 380, 84, 24);
+                                        kSelectButton, 646, 422, 84, 24);
 
     if (!initial_query_.empty()) {
       detail::SetTextUtf8(search_edit_, initial_query_);
     }
     PopulateRecommendations();
+    PopulateLocalModels();
     SetStatus(std::to_string(recommendations_.size()) +
               " recomendacoes (" +
               std::to_string(std::count_if(recommendations_.begin(),
@@ -158,7 +169,8 @@ class ModelsState final : public detail::DialogBase {
                                            [](const Recommendation& rec) {
                                              return rec.fits;
                                            })) +
-              " cabem na RAM)");
+              " cabem na RAM); " + std::to_string(local_items_.size()) +
+              " locais");
     if (search_on_open_ && !initial_query_.empty()) StartSearch();
     return 0;
   }
@@ -166,13 +178,11 @@ class ModelsState final : public detail::DialogBase {
   LRESULT OnCommand(HWND control, WORD id, WORD notification) {
     switch (id) {
       case kRecommendList:
+      case kLocalList:
       case kResultsList:
         if (notification == LBN_SELCHANGE) {
           active_list_ = control;
-          const HWND other = control == list_ ? results_ : list_;
-          if (other != nullptr) {
-            SendMessageW(other, LB_SETCURSEL, static_cast<WPARAM>(-1), 0);
-          }
+          ClearOtherLists(control);
           UpdateButtons();
         }
         return 0;
@@ -196,7 +206,9 @@ class ModelsState final : public detail::DialogBase {
   const Item* Selected() const {
     const HWND active = ActiveList();
     if (active == nullptr) return nullptr;
-    const auto& source = active == results_ ? remote_items_ : recommendation_items_;
+    const auto& source = active == results_   ? remote_items_
+                         : active == local_list_ ? local_items_
+                                                 : recommendation_items_;
     const LRESULT index = SendMessageW(active, LB_GETCURSEL, 0, 0);
     if (index == LB_ERR || static_cast<size_t>(index) >= source.size()) {
       return nullptr;
@@ -211,8 +223,11 @@ class ModelsState final : public detail::DialogBase {
   }
 
   void UpdateButtons() {
-    const bool enabled = Selected() != nullptr && !worker_.joinable();
-    EnableWindow(download_button_, enabled ? TRUE : FALSE);
+    const Item* item = Selected();
+    const bool enabled = item != nullptr && !worker_.joinable();
+    const bool download = enabled && item != nullptr &&
+                          item->kind != Item::Kind::Local;
+    EnableWindow(download_button_, download ? TRUE : FALSE);
     EnableWindow(select_button_, enabled ? TRUE : FALSE);
   }
 
@@ -254,6 +269,37 @@ class ModelsState final : public detail::DialogBase {
     UpdateButtons();
   }
 
+  void PopulateLocalModels(bool may_activate = true) {
+    local_items_.clear();
+    std::filesystem::path dir(str::Utf8ToWide(config_.models_dir));
+    if (dir.is_relative()) dir = exe_dir_ / dir;
+    for (const auto& model : format::ListLocalModels(dir)) {
+      std::error_code ec;
+      std::filesystem::path rel =
+          std::filesystem::relative(model.path, exe_dir_, ec);
+      if (ec || rel.empty()) rel = model.path;
+      const std::string path = format::PathToUtf8(rel);
+      std::string label = format::LocalModelLine(model);
+      if (config_.local_model == path) label += " (atual)";
+      local_items_.push_back({Item::Kind::Local, label, path, {}});
+    }
+    RefillList(local_list_, local_items_);
+    if (may_activate && recommendation_items_.empty() &&
+        !local_items_.empty()) {
+      active_list_ = local_list_;
+      SendMessageW(local_list_, LB_SETCURSEL, 0, 0);
+    }
+    UpdateButtons();
+  }
+
+  void ClearOtherLists(HWND active) {
+    for (const HWND other : {list_, local_list_, results_}) {
+      if (other != nullptr && other != active) {
+        SendMessageW(other, LB_SETCURSEL, static_cast<WPARAM>(-1), 0);
+      }
+    }
+  }
+
   void RefillList(HWND target, const std::vector<Item>& source) {
     if (target == nullptr) return;
     SendMessageW(target, LB_RESETCONTENT, 0, 0);
@@ -287,6 +333,10 @@ class ModelsState final : public detail::DialogBase {
     const Item* item = Selected();
     if (item == nullptr) {
       SetStatus("selecione um modelo primeiro");
+      return;
+    }
+    if (item->kind == Item::Kind::Local) {
+      SetStatus("modelo local ja esta em models/; use Selecionar");
       return;
     }
     const std::string repo = format::RepoId(item->repo);
@@ -358,14 +408,12 @@ class ModelsState final : public detail::DialogBase {
         previous != nullptr ? SendMessageW(previous, LB_GETCURSEL, 0, 0)
                             : LB_ERR;
     PopulateRecommendations();
+    PopulateLocalModels(false);
     if (previous != nullptr && index != LB_ERR) {
       active_list_ = previous;
       SendMessageW(previous, LB_SETCURSEL, static_cast<WPARAM>(index), 0);
     }
-    const HWND other = active_list_ == list_ ? results_ : list_;
-    if (other != nullptr) {
-      SendMessageW(other, LB_SETCURSEL, static_cast<WPARAM>(-1), 0);
-    }
+    ClearOtherLists(active_list_);
   }
 
   void SelectCurrent() {
@@ -374,7 +422,15 @@ class ModelsState final : public detail::DialogBase {
       SetStatus("selecione um modelo primeiro");
       return;
     }
-    config_.default_repo = item->repo;
+    const std::string repo = item->repo;
+    const Item::Kind kind = item->kind;
+    if (kind == Item::Kind::Local) {
+      config_.local_model = repo;
+      config_.default_repo.clear();
+    } else {
+      config_.local_model.clear();
+      config_.default_repo = repo;
+    }
     try {
       config_.Save(exe_dir_ / "config.json");
     } catch (const std::exception& e) {
@@ -382,9 +438,11 @@ class ModelsState final : public detail::DialogBase {
       SetStatus("modelo selecionado, mas config.json nao pôde ser salvo");
       return;
     }
-    if (on_selected_) on_selected_(item->repo);
+    if (on_selected_) on_selected_(repo);
     RefreshAfterSelection();
-    SetStatus("modelo padrao: " + item->repo);
+    const std::string prefix =
+        kind == Item::Kind::Local ? "modelo local: " : "modelo padrao: ";
+    SetStatus(prefix + repo);
   }
 
   template <typename T>
@@ -449,8 +507,8 @@ class ModelsState final : public detail::DialogBase {
         active_list_ = remote_items_.empty() ? nullptr : results_;
         if (active_list_ != nullptr) {
           SendMessageW(results_, LB_SETCURSEL, 0, 0);
-          SendMessageW(list_, LB_SETCURSEL, static_cast<WPARAM>(-1), 0);
         }
+        ClearOtherLists(active_list_);
         SetStatus(std::to_string(remote_items_.size()) +
                   " resultados; selecione um para baixar");
         SetBusy(false);
@@ -482,6 +540,7 @@ class ModelsState final : public detail::DialogBase {
             Take<DownloadPayload>(reinterpret_cast<void*>(lparam));
         if (!payload) return;
         if (payload->ok) {
+          PopulateLocalModels(false);
           SetStatus("download concluido: " + payload->file +
                     " (use Selecionar para definir como padrao)");
           SendMessageW(progress_, PBM_SETPOS, 100, 0);
@@ -504,6 +563,7 @@ class ModelsState final : public detail::DialogBase {
   bool search_on_open_ = false;
   ModelsDialogOptions::OnSelectedFn on_selected_;
   std::vector<Item> recommendation_items_;
+  std::vector<Item> local_items_;
   std::vector<Item> remote_items_;
   std::thread worker_;
   Operation operation_ = Operation::None;
@@ -512,6 +572,7 @@ class ModelsState final : public detail::DialogBase {
   std::atomic<bool> cancel_{false};
   std::atomic<HWND> hwnd_{nullptr};
   HWND list_ = nullptr;
+  HWND local_list_ = nullptr;
   HWND results_ = nullptr;
   HWND active_list_ = nullptr;
   HWND search_edit_ = nullptr;
@@ -528,7 +589,7 @@ void ShowModelsDialog(HWND parent, const ModelsDialogOptions& options) {
   auto state = std::make_unique<ModelsState>(options);
   HWND hwnd = nullptr;
   if (!detail::CreateHost(parent, state.get(), L"Modelos - llama_serve", 740,
-                          440, &hwnd)) {
+                          480, &hwnd)) {
     return;
   }
   detail::RunModal(hwnd, parent);

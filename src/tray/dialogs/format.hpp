@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,10 +12,20 @@
 
 namespace llama_serve::tray::dialogs::format {
 
+std::string PathToUtf8(const std::filesystem::path& path);
 std::string Bytes(std::uint64_t bytes);
 std::string OneDecimal(double value);
 std::string Recommendation(const Recommendation& rec);
 std::string RemoteModel(const hf::RemoteModel& model);
+
+struct LocalModel {
+  std::filesystem::path path;
+  std::string name;
+  std::uint64_t size = 0;
+};
+std::vector<LocalModel> ListLocalModels(const std::filesystem::path& dir);
+std::string LocalModelLine(const LocalModel& model);
+
 std::string Hardware(const HardwareProfile& hw);
 std::string Progress(std::uint64_t done, std::uint64_t total);
 

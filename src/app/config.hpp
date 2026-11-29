@@ -13,6 +13,7 @@ struct Config {
   int port = 8009;
   std::string llama_exe = "llama.exe";
   std::string default_repo;              // e.g. unsloth/Qwen3.5-2B-GGUF:Q8_0
+  std::string local_model;               // e.g. models/model.Q8_0.gguf
   std::string models_dir = "models";
   int context_size = 4096;
   bool jinja = true;

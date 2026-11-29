@@ -27,7 +27,7 @@ add_test(NAME recommender COMMAND llama_serve_tests "-tc=recommend*" "-tc=recomm
 add_test(NAME hardware COMMAND llama_serve_tests "-tc=detect hardware*" "-tc=describe hardware*")
 add_test(NAME server_process COMMAND llama_serve_tests "-tc=server process*")
 add_test(NAME health COMMAND llama_serve_tests "-tc=health*")
-add_test(NAME supervisor COMMAND llama_serve_tests "-tc=pick local*" "-tc=server state*" "-tc=server config*")
+add_test(NAME supervisor COMMAND llama_serve_tests "-tc=pick local*" "-tc=resolve local*" "-tc=server start*" "-tc=server state*" "-tc=server config*")
 add_test(NAME tray COMMAND llama_serve_tests "-tc=tray*" "-tc=hidden window*")
 add_test(NAME hf COMMAND llama_serve_tests "-tc=hf*")
 add_test(NAME dialogs COMMAND llama_serve_tests "-tc=dialog*")

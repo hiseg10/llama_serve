@@ -159,8 +159,8 @@ bool HttpClient::Request(std::string_view url,
     last_error_ = "WinHttpOpen failed: " + win32::ErrorMessage();
     return false;
   }
-  const DWORD receive_timeout = dest != nullptr ? 3000 : 5000;
-  if (!WinHttpSetTimeouts(session.Get(), 5000, 5000, 10000, receive_timeout)) {
+  const DWORD receive_timeout = dest != nullptr ? 60000 : 10000;
+  if (!WinHttpSetTimeouts(session.Get(), 10000, 10000, 30000, receive_timeout)) {
     last_error_ = "WinHttpSetTimeouts failed: " + win32::ErrorMessage();
     return false;
   }

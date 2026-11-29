@@ -16,8 +16,8 @@ Flags relevantes:
 
 | Flag | Uso no projeto |
 |---|---|
-| `-hf org/repo:QUANT` | baixa/usa modelo do HF (default do launcher) |
-| `-m arquivo.gguf` | modelo local em `models/` |
+| `-hf org/repo:QUANT` | baixa/usa modelo do HF (`default_repo`, tem prioridade) |
+| `-m arquivo.gguf` | modelo local (`local_model` ou maior `models/*.gguf`) |
 | `--host` / `--port` | vem do `config.json` |
 | `--ctx-size` | `context_size` do config |
 | `--jinja` | chat template (ligado por padrão) |

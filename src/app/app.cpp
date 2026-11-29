@@ -159,9 +159,11 @@ int App::RunTray() {
         text += "\nestado: " + std::string(ToString(supervisor.state()));
         text += "\nservidor: " + config.host + ":" +
                 std::to_string(config.port);
-        text += "\nmodelo: " +
-                (config.default_repo.empty() ? std::string("(nenhum)")
-                                             : config.default_repo);
+        const std::string& shown_model =
+            config.default_repo.empty() ? config.local_model
+                                        : config.default_repo;
+        text += "\nmodelo: " + (shown_model.empty() ? std::string("(nenhum)")
+                                                    : shown_model);
         if (!supervisor.last_error().empty()) {
           text += "\nerro: " + supervisor.last_error();
         }
@@ -175,7 +177,7 @@ int App::RunTray() {
           config = Config::Load(exe_dir / "config.json");
           supervisor.SetConfig(config);
           sync_icon();
-          log::Info("modelo padrao alterado: " + repo);
+          log::Info("modelo selecionado: " + repo);
         };
         tray::dialogs::ShowModelsDialog(window.Handle(), options);
         config = Config::Load(exe_dir / "config.json");

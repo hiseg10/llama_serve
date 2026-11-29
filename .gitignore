@@ -19,3 +19,6 @@ out/
 .DS_Store
 models/
 !data/models_catalog.json
+
+backup/
+

@@ -48,8 +48,9 @@ suas DLLs, `config.json`, catálogo, documentação, `models\` e
 O ícone na bandeja muda de cor: cinza (parado), âmbar (iniciando), verde
 (rodando), vermelho (erro) e azul (baixando, Fase 5). Clique direito abre o
 menu; duplo clique mostra o painel de status. "Modelos" recomenda pelo
-hardware, busca no Hugging Face, baixa `.gguf` e salva o escolhido como
-`default_repo`; "Hardware" mostra CPU/GPU/RAM/disco.
+hardware, lista `models/*.gguf`, busca no Hugging Face, baixa `.gguf` e salva
+o escolhido como `default_repo` ou `local_model`; "Hardware" mostra
+CPU/GPU/RAM/disco.
 
 ## Testes
 
@@ -79,20 +80,28 @@ scripts/       build.ps1 (build+test), package_portable.ps1 (build+zip)
 
 `llama_exe` é resolvido **relativo à raiz portátil** (o `llama.exe` fica ao
 lado do `llama_serve.exe`); use um caminho absoluto se o binário estiver em
-outro lugar. Sem `default_repo`, o supervisor usa o maior `models/*.gguf`.
+outro lugar. `default_repo` (ex.: `user/repo:Q8_0`) tem prioridade; se estiver
+vazio, `local_model` define o `.gguf` carregado com `-m`. Se ambos estiverem
+vazios, o supervisor usa o maior `models/*.gguf`.
 
 ```json
 {
   "host": "127.0.0.1",
   "port": 8009,
   "llama_exe": "llama.exe",
-  "default_repo": "unsloth/Qwen3.5-2B-GGUF:Q8_0",
+  "default_repo": "",
+  "local_model": "models/Qwen3.5-2B-Q8_0.gguf",
   "models_dir": "models",
   "context_size": 4096,
   "jinja": true,
   "gpu_layers": -1
 }
 ```
+
+Na bandeja, `Modelos` → `Modelos locais em models/` lista os `.gguf` da pasta
+com nome e tamanho; `Selecionar` grava `local_model` e limpa `default_repo`.
+Selecionar um repo recomendado/baixado faz o contrário. Nomes com acento e
+`.GGUF` maiúsculo são aceitos.
 
 ## Documentação
 
