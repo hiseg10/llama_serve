@@ -1,8 +1,9 @@
 @echo off
 setlocal EnableExtensions
 
-set "ROOT=%~dp0"
-if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
+set "SCRIPT_DIR=%~dp0"
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+for %%I in ("%SCRIPT_DIR%\..") do set "ROOT=%%~fI"
 set "VS=C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools"
 set "VCVARS=%VS%\VC\Auxiliary\Build\vcvars64.bat"
 set "CMAKE=%VS%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"

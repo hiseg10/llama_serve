@@ -1,9 +1,10 @@
 @echo off
 setlocal EnableExtensions
 
-set "ROOT=%~dp0"
-if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
-set "SCRIPT=%ROOT%\scripts\install_autostart.ps1"
+set "SCRIPT_DIR=%~dp0"
+if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
+for %%I in ("%SCRIPT_DIR%\..") do set "ROOT=%%~fI"
+set "SCRIPT=%SCRIPT_DIR%\install_autostart.ps1"
 
 if not exist "%SCRIPT%" (
   echo [ERRO] Script nao encontrado: "%SCRIPT%"
