@@ -1,0 +1,2 @@
+Set WshShell = CreateObject("WScript.Shell")
+WshShell.Run "llama serve -hf unsloth/Qwen3.5-2B-GGUF:Q8_0 --jinja -ngl 99 -c 32768 -ub 1024 -b 1024 --cache-reuse 256 --port 8009 --host 127.0.0.1", 1, False

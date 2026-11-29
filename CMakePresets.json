@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20
+  },
+  "configurePresets": [
+    {
+      "name": "win-msvc",
+      "displayName": "Windows MSVC (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "win-msvc",
+      "configurePreset": "win-msvc"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "win-msvc",
+      "configurePreset": "win-msvc",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

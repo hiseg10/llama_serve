@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": ["AGENTS.md"],
+  "references": {
+    "docs": {
+      "path": "../docs",
+      "description": "Arquitetura, APIs (llama-server, HuggingFace) e material didático do curso"
+    }
+  }
+}

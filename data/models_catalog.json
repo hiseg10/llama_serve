@@ -1,0 +1,44 @@
+{
+  "models": [
+    {
+      "name": "Qwen/Qwen2.5-7B-Instruct",
+      "path": "Qwen/Qwen2.5-7B-Instruct-GGUF:Q4_K_M",
+      "description": "Qwen2.5 Instruct 7B - bom equilibrio geral",
+      "category": "general-purpose",
+      "size_mb": 15100,
+      "q4k_mb": 4680,
+      "rating": 9.5,
+      "downloads": 520000
+    },
+    {
+      "name": "Qwen/Qwen2.5-14B-Instruct",
+      "path": "Qwen/Qwen2.5-14B-Instruct-GGUF:Q4_K_M",
+      "description": "Qwen2.5 Instruct 14B - melhor raciocinio",
+      "category": "general-purpose",
+      "size_mb": 30200,
+      "q4k_mb": 9040,
+      "rating": 9.3,
+      "downloads": 210000
+    },
+    {
+      "name": "Qwen/Qwen2.5-32B-Instruct",
+      "path": "Qwen/Qwen2.5-32B-Instruct-GGUF:Q4_K_M",
+      "description": "Qwen2.5 Instruct 32B - exige 24 GB+ de RAM",
+      "category": "general-purpose",
+      "size_mb": 67500,
+      "q4k_mb": 19800,
+      "rating": 9.1,
+      "downloads": 95000
+    },
+    {
+      "name": "unsloth/Qwen3.5-2B-GGUF",
+      "path": "unsloth/Qwen3.5-2B-GGUF:Q8_0",
+      "description": "Qwen3.5 2B Q8_0 - modelo padrao do launcher",
+      "category": "lightweight",
+      "size_mb": 2700,
+      "q4k_mb": 1600,
+      "rating": 8.8,
+      "downloads": 40000
+    }
+  ]
+}
